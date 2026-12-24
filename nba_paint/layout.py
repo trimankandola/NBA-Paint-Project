@@ -1,22 +1,44 @@
-"""Where everything is: files on disk and rectangles in the window."""
+"""Where everything is: files on disk and rectangles in the view.
+
+The view is always 1440 x 810 (widescreen). window.py scales it to the window.
+
+    +-------+----------------------+--------+
+    | tools |                      |  logo  |
+    |       |        canvas        | stamps |
+    |       |                      |        |
+    +-------+----------------------+ colours|
+    |        control strip         |        |
+    +------------------------------+--------+
+"""
 from pathlib import Path
 
 from pygame import Rect
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-WINDOW = (1200, 900)
+VIEW = (1440, 810)
 CANVAS = Rect(200, 0, 1000, 700)
-PALETTE = Rect(0, 700, 200, 200)
+STRIP = Rect(0, 702, 1200, 108)
+TEAM_LOGO = Rect(1215, 0, 210, 200)
+STAMP_PANEL = Rect(1208, 200, 224, 396)
+PALETTE = Rect(1220, 604, 200, 200)
 
 # Top left corner: the selected tool and the selected colour.
 TOOL_ICON = Rect(40, 90, 60, 45)
 COLOUR_SWATCH = Rect(102, 90, 58, 47)
 
-SAVE = Rect(855, 715, 60, 75)
-UPLOAD = Rect(915, 715, 60, 75)
-UNDO = Rect(855, 805, 60, 75)
-REDO = Rect(915, 805, 60, 75)
+# The control strip.
+ACTIONS = {
+    "save": Rect(12, 708, 60, 75),
+    "open": Rect(74, 708, 60, 75),
+    "undo": Rect(136, 708, 60, 75),
+    "redo": Rect(198, 708, 60, 75),
+    "team": Rect(1072, 716, 116, 60),
+}
+SLIDER = Rect(372, 716, 218, 60)
+TEAM_COLOURS = Rect(612, 722, 252, 48)
+TEMPLATE_BUTTONS = [Rect(884, 716, 84, 59), Rect(976, 716, 84, 59)]
+CAPTION_Y = 795
 
 # In the order they appear on the team screen, six per row.
 TEAMS = [
@@ -26,8 +48,10 @@ TEAMS = [
     "Pacers", "Pelicans", "Pistons", "Raptors", "Rockets", "Spurs",
     "Suns", "Thunder", "Timberwolves", "Trailblazers", "Warriors", "Wizards",
 ]
+# The 1200 x 900 splash screens are shown at 90% size, in the middle.
+SPLASH = Rect(180, 0, 1080, 810)
 TEAM_BUTTONS = {
-    team: Rect(180 + 140 * (i % 6), 200 + 140 * (i // 6), 140, 140)
+    team: Rect(SPLASH.x + 162 + 126 * (i % 6), 180 + 126 * (i // 6), 126, 126)
     for i, team in enumerate(TEAMS)
 }
 
@@ -50,6 +74,7 @@ TOOL_BUTTONS = {
     "pixelate": Rect(100, 440, 100, 60),
     "greyscale": Rect(0, 500, 100, 60),
     "sepia": Rect(100, 500, 100, 60),
+    "text": Rect(280, 720, 70, 52),
 }
 
 # Two team backgrounds on the bottom row, two shared ones above them.
@@ -57,9 +82,9 @@ BACKGROUND_BUTTONS = [
     Rect(0, 645, 100, 55), Rect(100, 645, 100, 55),
     Rect(0, 590, 100, 55), Rect(100, 590, 100, 55),
 ]
-# Four team stamps and six shared ones, five per row.
+# Four team stamps and six shared ones, two per row.
 STAMP_BUTTONS = [
-    Rect(215 + 89 * (i % 5), 715 + 85 * (i // 5), 89, 85) for i in range(10)
+    Rect(1212 + 108 * (i % 2), 204 + 78 * (i // 2), 108, 76) for i in range(10)
 ]
 
 
@@ -73,3 +98,11 @@ def stamp_files(team):
     folder = ASSETS / "teams" / team
     return ([folder / f"Pic{i}.png" for i in range(1, 5)]
             + [ASSETS / "stamps" / f"Pic{i}.png" for i in range(5, 11)])
+
+
+def team_colour_boxes(colours):
+    """One square for each colour, side by side."""
+    width = min(48, TEAM_COLOURS.width // len(colours))
+    left = TEAM_COLOURS.centerx - width * len(colours) // 2
+    return [Rect(left + i * width + 2, TEAM_COLOURS.centery - width // 2 + 2, width - 4, width - 4)
+            for i in range(len(colours))]

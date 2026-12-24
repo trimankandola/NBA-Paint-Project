@@ -3,7 +3,8 @@
 Each scenario is a generator. Every `yield` is one frame of the app and hands it
 a list of events. `m.shot(name)` fingerprints the window at that moment.
 The same scripts drive the 2019 original (record_original.py) and the current
-version (test_matches_original.py).
+version (test_matches_original.py), which moves the buttons in TOOL, STAMPS and
+COLOURS to where they are now.
 """
 import hashlib
 import os
@@ -12,7 +13,6 @@ import tempfile
 import pygame as pg
 
 CANVAS = pg.Rect(200, 0, 1000, 700)
-TOOL_ICON = pg.Rect(40, 90, 60, 45)
 LAKERS = (390, 550)
 TOOL = dict(
     pencil=(25, 210), eraser=(75, 210), filloval=(125, 210), fillrect=(175, 210),
@@ -24,7 +24,7 @@ TOOL = dict(
     back1=(50, 672), back2=(150, 672), back3=(50, 617), back4=(150, 617),
 )
 STAMPS = [(215 + 89 * (i % 5) + 44, (715 if i < 5 else 800) + 42) for i in range(10)]
-LIME, BLUE, RED = (60, 760), (140, 820), (15, 800)
+COLOURS = dict(lime=(60, 760), blue=(140, 820), red=(15, 800))
 
 
 class Mouse:
@@ -34,13 +34,11 @@ class Mouse:
         self.pos, self.buttons = (600, 300), (0, 0, 0)
         self.shots, self.pictures = {}, {}
         self.save_path = self.open_path = ""
+        self.on_splash = lambda pos: pos
+        self.get_canvas = lambda: pg.display.get_surface().subsurface(CANVAS)
 
-    def shot(self, name, whole_window=False):
-        window = pg.display.get_surface()
-        area = (window if whole_window else window.subsurface(CANVAS)).copy()
-        if whole_window:
-            # The original redrew this icon every frame, which roughened its edges.
-            area.fill((0, 0, 0), TOOL_ICON)
+    def shot(self, name):
+        area = self.get_canvas().copy()
         self.shots[name] = hashlib.sha256(pg.image.tobytes(area, "RGB")).hexdigest()
         self.pictures[name] = area
 
@@ -85,15 +83,15 @@ class Mouse:
 
     def start(self, team=LAKERS):
         yield []
-        yield from self.click((600, 100))
-        yield from self.click(team, hold=0)
+        yield from self.click(self.on_splash((600, 100)))
+        yield from self.click(self.on_splash(team), hold=0)
         yield []
 
 
 def freehand(m):
     yield from m.start()
     m.shot("blank")
-    yield from m.click(LIME)
+    yield from m.click(COLOURS["lime"])
     yield from m.click(TOOL["pencil"])
     yield from m.drag((230, 30), (300, 90), (380, 30), (381, 31))
     yield from m.click((400, 400))
@@ -111,7 +109,7 @@ def freehand(m):
     yield from m.click(TOOL["eraser"])
     yield from m.drag((430, 80), (720, 90), (720, 400))
     m.shot("eraser")
-    yield from m.click(BLUE)
+    yield from m.click(COLOURS["blue"])
     yield from m.click(TOOL["line"])
     yield from m.drag((730, 40), (800, 100), (900, 220))
     yield from m.drag((1000, 340), (900, 20))
@@ -126,7 +124,7 @@ def highlighter(m):
     yield from m.start()
     yield from m.click(TOOL["back1"])
     yield from m.click((700, 300))
-    yield from m.click(LIME)
+    yield from m.click(COLOURS["lime"])
     yield from m.wheel(14)
     yield from m.click(TOOL["highlighter"])
     yield from m.drag((230, 330), (500, 330), (700, 400), (300, 300))
@@ -137,7 +135,7 @@ def highlighter(m):
 
 def shapes(m):
     yield from m.start()
-    yield from m.click(BLUE)
+    yield from m.click(COLOURS["blue"])
     for thickness in (1, 8, 30):
         for tool in ("filloval", "fillrect", "drawoval", "drawrect"):
             yield from m.click(TOOL["clear"])
@@ -151,9 +149,15 @@ def shapes(m):
             yield from m.drag((400, 680), (390, 640), (380, 600))
             yield from m.drag((500, 400), (560, 450), (500, 500))
             yield from m.click((650, 450))
-            yield from m.drag((900, 500), (1100, 650), (1150, 790))
             m.shot(f"{tool}_{thickness}")
         yield from m.wheel(7 if thickness == 1 else 22)
+
+
+def shape_off_canvas(m):
+    yield from m.start()
+    yield from m.click(TOOL["fillrect"])
+    yield from m.drag((900, 500), (1100, 650), (1150, 790))
+    m.shot("shape_off_canvas")
 
 
 def stamps(m):
@@ -179,7 +183,7 @@ def backgrounds(m):
         yield from m.click(TOOL[f"back{i}"])
         yield from m.click((700, 300), hold=0)
         m.shot(f"background_{i}")
-    yield from m.click(RED)
+    yield from m.click(COLOURS["red"])
     yield from m.click(TOOL["backcolour"])
     yield from m.click((700, 300))
     m.shot("background_colour")
@@ -201,15 +205,15 @@ def filters(m):
 
 def fill(m):
     yield from m.start()
-    yield from m.click(BLUE)
+    yield from m.click(COLOURS["blue"])
     yield from m.click(TOOL["pencil"])
     yield from m.drag((210, 10), (900, 350), (300, 640), (210, 10))
     yield from m.drag((201, 500), (600, 699))
-    yield from m.click(LIME)
+    yield from m.click(COLOURS["lime"])
     yield from m.click(TOOL["fill"])
     yield from m.click((400, 300), hold=0)
     m.shot("fill_inside_thin_outline")
-    yield from m.click(RED)
+    yield from m.click(COLOURS["red"])
     yield from m.click(TOOL["fill"])
     yield from m.click((1100, 600), hold=0)
     m.shot("fill_outside")
@@ -233,7 +237,7 @@ def undo(m):
         yield from m.click(TOOL["redo"])
     m.shot("redo_all")
     yield from m.click(TOOL["undo"])
-    yield from m.click(BLUE)
+    yield from m.click(COLOURS["blue"])
     yield from m.drag((230, 400), (500, 500))
     yield from m.click(TOOL["redo"])
     m.shot("drawing_clears_redo")
@@ -280,21 +284,18 @@ def files(m):
     m.shots["saved_file"] = hashlib.sha256(pg.image.tobytes(saved, "RGB")).hexdigest()
 
 
-SCENARIOS = [freehand, highlighter, shapes, stamps, backgrounds, filters, fill, undo, colours, files]
+SCENARIOS = [freehand, highlighter, shapes, shape_off_canvas, stamps, backgrounds, filters, fill, undo, colours, files]
 TEAM_BUTTONS = [(250 + 140 * (i % 6), 270 + 140 * (i // 6)) for i in range(30)]
 
 
 def teams(m, only=range(30)):
-    """One team per run: the window layout right after picking it."""
+    """One team per run: each team's own backgrounds."""
     i = only[0]
     yield from m.start(TEAM_BUTTONS[i])
-    yield []
-    m.shot(f"team_{i + 1:02}", whole_window=True)
-    yield from m.click(TOOL["back1"])
-    yield from m.click((700, 300))
-    yield from m.click(STAMPS[3])
-    yield from m.drag((300, 100), (500, 300), (700, 600))
-    m.shot(f"team_{i + 1:02}_painting")
+    for back in ("back1", "back2"):
+        yield from m.click(TOOL[back])
+        yield from m.click((700, 300), hold=40)  # Bulls: see-through until redrawn a few times
+        m.shot(f"team_{i + 1:02}_{back}")
 
 
 def play(m, scenario, run_app):

@@ -14,8 +14,10 @@ class History:
         self.bytes = 0
 
     def commit(self):
-        """Remember the canvas as a new step."""
+        """Remember the canvas as a new step, if anything changed."""
         area = self._changed_area()
+        if not area:
+            return
         step = (area, self.saved.subsurface(area).copy(), self.canvas.subsurface(area).copy())
         self.saved.blit(step[2], area)
         self.undo_steps.append(step)
